@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Guess Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.5s ease-in-out;
+        }
+        .gray-bg { background-color: #4b5563; }
+        .green-bg { background-color: #10b981; }
+        .red-bg { background-color: #ef4444; }
+        .white-bg { background-color: #ffffff; color: #1f2937; }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="gray-bg text-white flex flex-col items-center justify-center min-h-screen">
+    <div id="game-container" class="bg-gray-700 p-8 md:p-12 rounded-lg shadow-xl text-center w-11/12 md:w-2/3 lg:w-1/2">
+        <h1 id="title-display" class="text-3xl md:text-4xl font-bold mb-4">Guess the Word</h1>
+        <div id="hint-display" class="text-sm md:text-md opacity-70 mb-2">
+            </div>
+        <div id="word-display" class="font-mono text-3xl md:text-5xl font-bold tracking-widest my-8 md:my-10 h-10">
+            </div>
+        <div id="feedback-message" class="text-sm md:text-md opacity-70 mt-4 h-6">
+            </div>
+    </div>
+
+    <script>
+        const map = {"ㄅ":"1", "ㄆ":"q", "ㄇ":"a", "ㄈ":"z", "ㄉ":"2", "ㄊ":"w", "ㄋ":"s", "ㄌ":"x", "ㄍ":"e", "ㄎ":"d", "ㄏ":"c", "ㄐ":"r", "ㄑ":"f", "ㄒ":"v", "ㄓ":"5", "ㄔ":"t", "ㄕ":"g", "ㄖ":"b", "ㄗ":"y", "ㄘ":"h", "ㄙ":"n", "ㄧ":"u", "ㄨ":"j", "ㄩ":"m", "ㄚ":"8", "ㄛ":"i", "ㄜ":"k", "ㄝ":",", "ㄞ":"9", "ㄟ":"o", "ㄠ":"l", "ㄡ":".", "ㄢ":"0", "ㄣ":"p", "ㄤ":";", "ㄥ":"/", "ㄦ":"-"}
+        
+        const mapR = {"1":"ㄅ", "q":"ㄆ", "a":"ㄇ", "z":"ㄈ", "2":"ㄉ", "w":"ㄊ", "s":"ㄋ", "x":"ㄌ", "e":"ㄍ", "d":"ㄎ", "c":"ㄏ", "r":"ㄐ", "f":"ㄑ", "v":"ㄒ", "5":"ㄓ", "t":"ㄔ", "g":"ㄕ", "b":"ㄖ", "y":"ㄗ", "h":"ㄘ", "n":"ㄙ", "u":"ㄧ", "j":"ㄨ", "m":"ㄩ", "8":"ㄚ", "i":"ㄛ", "k":"ㄜ", ",":"ㄝ", "9":"ㄞ", "o":"ㄟ", "l":"ㄠ", ".":"ㄡ", "0":"ㄢ", "p":"ㄣ", ";":"ㄤ", "/":"ㄥ", "-":"ㄦ"}
+
+        // Game state variables
+        let mediaMap = {};
+        let words = [];
+        let target = null;
+        let targetWord = '';
+        let currentGuess = '';
+        let wordIndex = 0;
+        let hint = false;
+
+        // DOM elements
+        const titleDisplay = document.getElementById('title-display');
+        const hintDisplay = document.getElementById('hint-display');
+        const wordDisplay = document.getElementById('word-display');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const body = document.body;
+        const container = document.getElementById('game-container');
+
+        function shuffle() {
+            let currentIndex = words.length;
+
+            // While there remain elements to shuffle...
+            while (currentIndex != 0) {
+
+                // Pick a remaining element...
+                let randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+
+                // And swap it with the current element.
+                [words[currentIndex], words[randomIndex]] = [
+                words[randomIndex], words[currentIndex]];
+            }
+        }
+
+        function getWordDisplay() {
+            let result = '';
+            for (const char of currentGuess) {
+                result += mapR[char] || char; 
+            }
+            return result;
+        }
+
+        function getTargetWord() {
+            let result = '';
+            for (const word of target.at(1)) {
+                for (const char of word) {
+                    result += map[char] || ''; 
+                }
+            }
+            return result;
+        }
+
+        function getTitleDisplay() {
+            if (hint) {
+                return `${target[0]}: ${target[4]}`;
+            } else {
+                return target[0]
+            }
+        }
+
+        function getHintDisplay() {
+            if (hint) {
+                return target.at(1);
+            } else {
+                return "";
+            }
+            // return `[${wordIndex+1}/${words.length}] ${target.at(5)}`;
+            // return `${target.at(1)} (${targetWord})`;
+        }
+
+        function playMediaSound() {
+            playSound(mediaMap[target[3]]);
+        }
+
+        // 1 = correct; 0 = on track; -1 = wrong
+        function getStatus() {
+            if (currentGuess === targetWord) {
+                return 2;
+            } else if (currentGuess.length === 0) {
+                return 0;
+            } else if (targetWord.startsWith(currentGuess)) {
+                return 1;
+            } else {
+                return -1;
+            }
+        }
+
+        // Function to start a new game
+        async function startNewGame() {
+            try {
+                // Fetch words from the main process
+                words = await window.electronAPI.getWords();
+                if (words.length > 0) {
+                    wordIndex = 0;
+                    loadNextWord();
+                } else {
+                    feedbackMessage.textContent = 'No words found in the database.';
+                }
+            } catch (err) {
+                feedbackMessage.textContent = `Error loading words: ${err.message}`;
+                console.error('Failed to get words:', err);
+            }
+
+            try {
+                mediaMap = await window.electronAPI.mediaMap();
+            } catch (err) {
+                feedbackMessage.textContent = `Error loading media: ${err.message}`;
+                console.error('Failed to get words:', err);
+            }
+        }
+
+        // Function to load the next word in the list
+        function loadNextWord() {
+            if (wordIndex < words.length) {
+                target = words[wordIndex]
+                targetWord = getTargetWord();
+                currentGuess = '';
+                updateDisplay();
+                playMediaSound();
+                feedbackMessage.textContent = '';
+                body.className = 'gray-bg text-white flex flex-col items-center justify-center min-h-screen';
+            } else {
+                shuffle();
+                wordIndex = 0;
+                setTimeout(loadNextWord, 100);
+                // feedbackMessage.textContent = "Finish!";
+                // wordDisplay.textContent = "🎉";
+            }
+        }
+
+        // Function to update the on-screen word and visual feedback
+        function updateDisplay() {
+            wordDisplay.textContent = getWordDisplay();
+            hintDisplay.textContent = getHintDisplay();
+            titleDisplay.textContent = getTitleDisplay();
+            const status = getStatus();
+
+            if (status === 2) {
+                feedbackMessage.textContent = `Correct! The word was "${targetWord}"!`;
+                body.className = 'white-bg text-gray-800 flex flex-col items-center justify-center min-h-screen';
+                wordIndex = wordIndex + 1;
+                setTimeout(loadNextWord, 100);
+            } else if (status === 0) {
+                feedbackMessage.textContent = '';
+                body.className = 'gray-bg text-white flex flex-col items-center justify-center min-h-screen';
+            } else if (status === 1) {
+                feedbackMessage.textContent = '';
+                body.className = 'green-bg text-white flex flex-col items-center justify-center min-h-screen';
+            } else {
+                feedbackMessage.textContent = 'Incorrect!';
+                body.className = 'red-bg text-white flex flex-col items-center justify-center min-h-screen';
+            }
+        }
+
+        // Handle keyboard input
+        document.addEventListener('keydown', (event) => {
+            const _key = event.key;
+            try {
+                const key = _key.toLowerCase();
+                // const validChar = key.length === 1 && mapR.has(key);
+                const validChar = key.length === 1;
+
+                if (validChar && targetWord.startsWith(currentGuess + key)) {
+                    currentGuess += key;
+                    playKeySound(key);
+                    container.style.animation = 'pulse 0.4s';
+                    hint = false;
+                } else if (key === 'backspace') {
+                    currentGuess = currentGuess.slice(0, -1);
+                    hint = false;
+                } else if (key === 'enter') {
+                    playMediaSound()
+                    hint = false;
+                } else if (key === 'tab') {
+                    hint = true;
+                } else {
+                    container.style.animation = 'pulse 0.1s';
+                    hint = false;
+                }
+                updateDisplay();
+                // hintDisplay.textContent = key;
+            } catch (err) {
+                updateDisplay();
+                hintDisplay.textContent = key;
+            } 
+        });
+
+        // Function to play sound and handle errors
+        function playKeySound(key) {
+            const audio = new Audio(`sounds/${key}.mp3`);
+            audio.play().catch(error => {
+                console.error(`Error playing sound for key '${key}': ${error}`);
+            });
+        }
+
+        function playSound(path) {
+            const audio = new Audio(path);
+            audio.play().catch(error => {
+                console.error(`Error playing sound for key '${key}': ${error}`);
+            });
+        }
+        
+        container.addEventListener('animationend', () => {
+            container.style.animation = 'none';
+        });
+
+        // Start the game when the page loads
+        window.onload = startNewGame;
+    </script>
+</body>
+</html>
