@@ -62,8 +62,8 @@ app.whenReady().then(() => {
 	ipcMain.handle('get-words', async () => {
 		return new Promise((resolve, reject) => {
 			console.log('Querying ....');
-			// const parts = ["B1L00-%", "B1L01-%", "B1L02-%", "B1L03-%", "B1L04-%"]
-			const parts = ["B1L09-%"]
+			const parts = ["B1L00-%", "B1L01-%"]
+			// const parts = ["B1L09-%"]
 			var _where = ""
 			for (const i in parts) {
 				if (_where === "") {
